@@ -136,3 +136,123 @@ SELECT
 FROM ranked_users
 WHERE rank_num = 1
 ORDER BY country;
+
+
+-- Q9. Rank all shows by number of plays
+
+SELECT
+    title,
+    plays,
+    RANK() OVER (ORDER BY plays DESC) AS show_rank
+FROM (
+    SELECT
+        s.title,
+        COUNT(v.view_id) AS plays
+    FROM shows s
+    JOIN views v ON s.show_id = v.show_id
+    GROUP BY s.show_id, s.title
+)
+ORDER BY show_rank;
+
+
+-- Q10. Find the most-watched show in each genre
+
+WITH ranked_shows AS (
+    SELECT
+        s.genre,
+        s.title,
+        COUNT(v.view_id) AS total_plays,
+        ROW_NUMBER() OVER (
+            PARTITION BY s.genre
+            ORDER BY COUNT(v.view_id) DESC
+        ) AS row_num
+    FROM shows s
+    JOIN views v ON s.show_id = v.show_id
+    GROUP BY s.show_id, s.genre, s.title
+)
+
+SELECT
+    genre,
+    title,
+    total_plays
+FROM ranked_shows
+WHERE row_num = 1
+ORDER BY genre;
+
+
+-- Q11. Rank users within their plan by total watch time
+
+WITH user_watch_time AS (
+    SELECT
+        u.user_id,
+        u.full_name,
+        u.plan,
+        SUM(v.minutes_watched) AS total_minutes
+    FROM users u
+    JOIN views v ON u.user_id = v.user_id
+    GROUP BY u.user_id, u.full_name, u.plan
+),
+
+ranked_users AS (
+    SELECT
+        plan,
+        full_name,
+        total_minutes,
+        RANK() OVER (
+            PARTITION BY plan
+            ORDER BY total_minutes DESC
+        ) AS plan_rank
+    FROM user_watch_time
+)
+
+SELECT
+    plan,
+    full_name,
+    total_minutes,
+    plan_rank
+FROM ranked_users
+ORDER BY plan, plan_rank;
+
+
+-- Q12. Calculate each show's percentage of all plays
+
+WITH show_plays AS (
+    SELECT
+        s.title,
+        COUNT(v.view_id) AS total_plays
+    FROM shows s
+    JOIN views v ON s.show_id = v.show_id
+    GROUP BY s.show_id, s.title
+)
+
+SELECT
+    title,
+    total_plays,
+    ROUND(
+        100.0 * total_plays / SUM(total_plays) OVER (),
+        2
+    ) AS play_percentage
+FROM show_plays
+ORDER BY total_plays DESC;
+
+
+-- Q13. Divide users into four engagement quartiles
+
+WITH user_watch_time AS (
+    SELECT
+        u.user_id,
+        u.full_name,
+        SUM(v.minutes_watched) AS total_minutes
+    FROM users u
+    JOIN views v ON u.user_id = v.user_id
+    GROUP BY u.user_id, u.full_name
+)
+
+SELECT
+    full_name,
+    total_minutes,
+    NTILE(4) OVER (
+        ORDER BY total_minutes DESC
+    ) AS engagement_quartile
+FROM user_watch_time
+ORDER BY engagement_quartile, total_minutes DESC;
