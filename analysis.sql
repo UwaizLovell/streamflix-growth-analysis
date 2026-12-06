@@ -334,3 +334,68 @@ SELECT
 FROM views
 WHERE user_id = 1
 ORDER BY watch_date;
+
+
+-- Q18. Calculate retention percentage for each signup-month cohort
+
+SELECT
+    strftime('%Y-%m', signup_date) AS cohort_month,
+    COUNT(*) AS total_users,
+    SUM(is_active) AS active_users,
+    ROUND(
+        100.0 * SUM(is_active) / COUNT(*),
+        1
+    ) AS retention_percentage
+FROM users
+GROUP BY cohort_month
+ORDER BY cohort_month;
+
+
+-- Q19. Identify signup cohorts with the best and worst retention
+
+SELECT
+    strftime('%Y-%m', signup_date) AS cohort_month,
+    COUNT(*) AS total_users,
+    SUM(is_active) AS active_users,
+    ROUND(
+        100.0 * SUM(is_active) / COUNT(*),
+        1
+    ) AS retention_percentage
+FROM users
+GROUP BY cohort_month
+ORDER BY retention_percentage DESC, cohort_month;
+
+
+-- Q20. Which subscription plan generates the most revenue each month?
+-- This helps management identify which subscription tier contributes
+-- the most monthly revenue and how plan performance changes over time.
+
+WITH monthly_plan_revenue AS (
+    SELECT
+        strftime('%Y-%m', p.pay_date) AS month,
+        u.plan,
+        SUM(p.amount) AS total_revenue
+    FROM payments p
+    JOIN users u ON p.user_id = u.user_id
+    GROUP BY month, u.plan
+),
+
+ranked_plans AS (
+    SELECT
+        month,
+        plan,
+        total_revenue,
+        RANK() OVER (
+            PARTITION BY month
+            ORDER BY total_revenue DESC
+        ) AS revenue_rank
+    FROM monthly_plan_revenue
+)
+
+SELECT
+    month,
+    plan,
+    total_revenue,
+    revenue_rank
+FROM ranked_plans
+ORDER BY month, revenue_rank, plan;
