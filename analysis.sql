@@ -256,3 +256,81 @@ SELECT
     ) AS engagement_quartile
 FROM user_watch_time
 ORDER BY engagement_quartile, total_minutes DESC;
+
+
+-- Q14. Calculate monthly revenue and running cumulative revenue
+
+WITH monthly_revenue AS (
+    SELECT
+        strftime('%Y-%m', pay_date) AS month,
+        SUM(amount) AS revenue
+    FROM payments
+    GROUP BY month
+)
+
+SELECT
+    month,
+    revenue,
+    SUM(revenue) OVER (
+        ORDER BY month
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS cumulative_revenue
+FROM monthly_revenue
+ORDER BY month;
+
+
+-- Q15. Calculate monthly signups and month-over-month change
+
+WITH monthly_signups AS (
+    SELECT
+        strftime('%Y-%m', signup_date) AS month,
+        COUNT(*) AS signups
+    FROM users
+    GROUP BY month
+)
+
+SELECT
+    month,
+    signups,
+    LAG(signups) OVER (ORDER BY month) AS previous_month_signups,
+    signups - LAG(signups) OVER (ORDER BY month) AS signup_change
+FROM monthly_signups
+ORDER BY month;
+
+
+-- Q16. Calculate monthly revenue and percentage change
+
+WITH monthly_revenue AS (
+    SELECT
+        strftime('%Y-%m', pay_date) AS month,
+        SUM(amount) AS revenue
+    FROM payments
+    GROUP BY month
+)
+
+SELECT
+    month,
+    revenue,
+    LAG(revenue) OVER (ORDER BY month) AS previous_month_revenue,
+    ROUND(
+        100.0 * (revenue - LAG(revenue) OVER (ORDER BY month))
+        / LAG(revenue) OVER (ORDER BY month),
+        2
+    ) AS revenue_percentage_change
+FROM monthly_revenue
+ORDER BY month;
+
+
+-- Q17. Calculate days since the previous viewing session for user 1
+
+SELECT
+    watch_date,
+    LAG(watch_date) OVER (ORDER BY watch_date) AS previous_watch_date,
+    CAST(
+        julianday(watch_date) -
+        julianday(LAG(watch_date) OVER (ORDER BY watch_date))
+        AS INTEGER
+    ) AS days_since_previous_view
+FROM views
+WHERE user_id = 1
+ORDER BY watch_date;
